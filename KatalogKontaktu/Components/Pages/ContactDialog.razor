@@ -1,0 +1,115 @@
+﻿@inject DialogService DialogService
+@using System.Text.RegularExpressions;
+
+<div class="rz-p-0 rz-p-md-12">
+    <RadzenStack Gap="1rem" Orientation="Orientation.Vertical" JustifyContent="JustifyContent.SpaceBetween" Style="height: 100%;">
+        <RadzenStack>
+            <RadzenRow Gap="1rem">
+                <RadzenColumn Size="12" SizeSM="6">
+                    <RadzenStack>
+                        <RadzenFormField Text="Křestní jméno" Variant="@variant" Style="width: 350px;">
+                            <RadzenTextBox @bind-Value="@contact.FirstName" />
+                        </RadzenFormField>
+                        <RadzenFormField Text="Příjmení" Variant="@variant"  Style="width: 350px;">
+                            <RadzenTextBox @bind-Value="@contact.LastName" />
+                        </RadzenFormField>
+                        <RadzenFormField Text="Email" Variant="@variant" Style="width: 350px;">
+                            <RadzenTextBox @bind-Value="@contact.Email" />
+                        </RadzenFormField>
+                         <RadzenFormField Text="Telefon" Variant="@variant" Style="width: 350px;">
+                            <RadzenTextBox @bind-Value="@contact.Phone" />
+                         </RadzenFormField>
+                    </RadzenStack>
+                </RadzenColumn>
+            </RadzenRow>
+        </RadzenStack>
+        <RadzenStack>
+            <RadzenText Style="color: red; font-weight: 300;" Visible="@isErrorVisible">@errorText</RadzenText>
+        </RadzenStack>
+
+        <RadzenStack Orientation="Orientation.Horizontal" Gap="1rem" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween">
+            <RadzenButton Text="Přidat" Click="() => AddContactClick()" Style="width: 120px;" ButtonStyle="ButtonStyle.Primary" />
+            <RadzenButton Text="Zrušit" Click="() => CloseClick()" Style="width: 120px;" ButtonStyle="ButtonStyle.Light" />
+        </RadzenStack>
+    </RadzenStack>
+</div>
+
+@code {
+    Contact contact = new();
+
+    Variant variant = Variant.Outlined;
+
+    bool isErrorVisible = false;
+
+    string errorText = "";
+
+    /// <summary>
+    /// Přidání a vrácení dat kontaktu
+    /// </summary>
+    void AddContactClick()
+    {
+        bool isValid = true;
+
+        // Kontrola na formát emailu
+        if(!IsValidEmail(contact.Email))
+        {
+            errorText = "Email není ve správném formátu (test@test.cz). ";
+            isValid = false;
+        }
+
+        // Kontrola na formát telefonu
+        if(!IsValidPhone(contact.Phone))
+        {
+            errorText += "Telefonní číslo musí obsahovat pouze číslice.";
+            isValid = false;
+        }
+
+        if(isValid)
+        {
+            isErrorVisible = false;
+            errorText = "";
+            DialogService.Close(contact);
+        } else
+        {
+            isErrorVisible = true;
+        }
+    }
+
+    /// <summary>
+    /// Zrušení zadávání dat
+    /// </summary>
+    void CloseClick()
+    {
+        DialogService.Close(null);
+    }
+
+    /// <summary>
+    /// Validace emailu
+    /// </summary>
+    /// <param name="email"></param>
+    /// <returns></returns>
+    public static bool IsValidEmail(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            return false;
+
+        return Regex.IsMatch(
+            email,
+            @"^[^@\s]+@[^@\s]+\.[^@\s]+$",
+            RegexOptions.IgnoreCase
+        );
+    }
+
+    /// <summary>
+    /// Validace telefonního čísla
+    /// </summary>
+    /// <param name="phone"></param>
+    /// <returns></returns>
+    public static bool IsValidPhone(string? phone)
+    {
+        if (string.IsNullOrWhiteSpace(phone))
+            return false;
+
+        return Regex.IsMatch(phone, @"^[0-9]+$");
+    }
+}

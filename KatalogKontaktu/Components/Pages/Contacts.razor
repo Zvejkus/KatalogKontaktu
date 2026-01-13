@@ -1,0 +1,170 @@
+﻿@rendermode InteractiveServer
+@page "/"
+@inject ContactRepository Repository
+@inject DialogService DialogService
+
+<PageTitle>Katalog kontaktů</PageTitle>
+
+<RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.Start" Gap="1rem" Class="rz-p-4">
+    <RadzenStack Gap="0" Orientation="Orientation.Horizontal">
+        <RadzenButton Click="@AddContact" Icon="add_circle" ButtonStyle="ButtonStyle.Success" Text="Přidat"></RadzenButton>
+    </RadzenStack>
+    <RadzenStack Gap="0" Orientation="Orientation.Horizontal">
+        <RadzenButton Click="@Refresh" Icon="autorenew" ButtonStyle="ButtonStyle.Info" Text="Obnovit"></RadzenButton>
+    </RadzenStack>
+
+</RadzenStack>
+<RadzenDataGrid @ref="grid"
+                TItem="Contact"
+                Data="@contacts"
+                Count="@count"
+                LoadData="@LoadData"
+                AllowPaging="true"
+                PageSize="13">
+    <Columns>
+        <RadzenDataGridColumn Property="Id" Title="ID kontaktu" />
+        <RadzenDataGridColumn Property="FirstName" Title="Jméno" />
+        <RadzenDataGridColumn Property="LastName" Title="Příjmení" />
+        <RadzenDataGridColumn Property="Email" Title="Email" />
+        <RadzenDataGridColumn Property="Phone" Title="Telefon" />
+
+        <RadzenDataGridColumn Title="Akce" Width="120px">
+            <Template Context="c">
+                <RadzenButton Icon="exit_to_app"
+                              ButtonStyle="ButtonStyle.Success"
+                              Size="ButtonSize.Small"
+                              Click="@(async () => await EditContact(c))" />
+                <RadzenButton Icon="delete"
+                              ButtonStyle="ButtonStyle.Danger"
+                              Size="ButtonSize.Small"
+                              Click="@(async () => await DeleteContact(c))" />
+            </Template>
+        </RadzenDataGridColumn>
+    </Columns>
+</RadzenDataGrid>
+
+
+@code {
+
+    #region Proměnné
+
+    RadzenDataGrid<Contact> grid; // Definice gridu
+    bool isLoading = false; // Určuje, zda se momentálně načítají data
+    List<Contact> contacts = new(); // Kolekce dat pro zobrazení v gridu
+    int count; // Počet záznamů načítaných do gridu
+    bool firstRender = true; // první zobrazení stránky
+
+    #endregion
+
+    #region Iniciační metody
+
+    /// <summary>
+    /// Metoda pro inicializaci dat na stránce
+    /// </summary>
+    /// <returns></returns>
+    protected override async Task OnInitializedAsync()
+    {
+        // zatím není potřeba nic inicializovat
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRenderFlag)
+    {
+        if (firstRender)
+        {
+            firstRender = false;
+            if (grid != null)
+            {
+                await grid.Reload(); // toto vyvolá LoadData event
+            }
+        }
+    }
+
+    #endregion
+
+    #region Datové metody
+
+    /// <summary>
+    /// Načítání dat(kontaktů) do gridu 
+    /// </summary>
+    /// <param name="args"></param>
+    /// <returns></returns>
+    async Task LoadData(LoadDataArgs args)
+    {
+        var result = await Repository.LoadAsync(
+            args.Skip ?? 0,
+            args.Top ?? 10
+        );
+
+        contacts = result.Data;
+        count = result.Count;
+    }
+
+    #endregion
+
+    #region Tlačítka
+
+    /// <summary>
+    /// Přidání nového kontaktu do seznamu
+    /// </summary>
+    async Task AddContact()
+    {
+        // Prázdné parametry
+        var parameters = new Dictionary<string, object>();
+
+        var contact = await DialogService.OpenAsync<ContactDialog>(
+        "Nový kontakt",
+        new Dictionary<string, object>(), // parametry dialogu
+        new DialogOptions { Width = "500px" }
+        );
+
+        if (contact != null)
+        {
+            await Repository.AddAsync(contact);
+            await grid.Reload();
+        }
+    }
+
+    async Task EditContact(Contact contactCurrent)
+    {
+        // Prázdné parametry
+        var parameters = new Dictionary<string, object>();
+        parameters.Add("contact", contactCurrent);
+
+        var contactNew = await DialogService.OpenAsync<ContactEditDialog>(
+            "Upravit kontakt Id - " + contactCurrent.Id.ToString(),
+            parameters,
+            new DialogOptions { Width = "500px" }
+        );
+
+        if(contactNew != null)
+        {
+            await Repository.UpdateAsync(contactNew);
+            await grid.Reload();
+        }
+    }
+
+    /// <summary>
+    /// Odebrání kontaktu ze seznamu
+    /// </summary>
+    async Task DeleteContact(Contact contact)
+    {
+        bool? confirmed = await DialogService.Confirm(
+            $"Opravdu smazat {contact.FirstName} {contact.LastName}?",
+            "Potvrzení"
+        );
+
+        if (confirmed == true)
+        {
+            await Repository.DeleteAsync(contact.Id);
+            await grid.Reload();
+        }
+    }
+
+
+    async Task Refresh()
+    {
+        await grid.Reload();
+    }
+
+    #endregion
+}
